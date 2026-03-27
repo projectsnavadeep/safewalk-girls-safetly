@@ -54,6 +54,8 @@ def send_sms(to_number: str, message: str) -> dict:
 
         client = TwilioClient(Config.TWILIO_ACCOUNT_SID, Config.TWILIO_AUTH_TOKEN)
 
+        print(f"[SMS] Attempting to send to {to_number}...")
+        
         # Prepare parameters
         msg_params = {
             "body": message,
@@ -62,10 +64,13 @@ def send_sms(to_number: str, message: str) -> dict:
         
         if Config.TWILIO_MESSAGING_SERVICE_SID:
             msg_params["messaging_service_sid"] = Config.TWILIO_MESSAGING_SERVICE_SID
+            print(f"[SMS] Using Messaging Service SID: {Config.TWILIO_MESSAGING_SERVICE_SID}")
         else:
             msg_params["from_"] = Config.TWILIO_PHONE_NUMBER
+            print(f"[SMS] Using From Number: {Config.TWILIO_PHONE_NUMBER}")
 
         sms = client.messages.create(**msg_params)
+        print(f"[SMS] Success! SID: {sms.sid}, Status: {sms.status}")
 
         return {
             "success": True,
@@ -74,18 +79,29 @@ def send_sms(to_number: str, message: str) -> dict:
         }
 
     except Exception as e:
+        print(f"[SMS] ERROR: {str(e)}")
         return {
             "success": False,
             "error": str(e)
         }
 
 
-def build_sos_message(user_name: str, latitude: float, longitude: float) -> str:
+def build_sos_message(user_name: str, latitude: float, longitude: float, tracking_token: str = None) -> str:
     """
     Build a simple SOS alert with an urgent message and a clickable Google Maps link.
+    If tracking_token is provided, adds a link to the live tracking page.
     """
     maps_link = f"https://maps.google.com/?q={latitude},{longitude}"
+    
+    # Use request context to build base URL if available, otherwise fallback
+    # In a real production app, this would be a config variable
+    base_url = Config.BASE_URL if hasattr(Config, 'BASE_URL') else "http://localhost:5000"
+    
+    live_link = ""
+    if tracking_token:
+        live_link = f"\n🔴 LIVE TRACK: {base_url}/live-track/{tracking_token}"
+
     return (
-        f"🚨 HELP! I AM IN DANGER! 🚨 "
-        f"This is {user_name}. Click to see my location: {maps_link}"
+        f"🚨 HELP! I AM IN DANGER! 🚨\n"
+        f"This is {user_name}. Current location: {maps_link}{live_link}"
     )

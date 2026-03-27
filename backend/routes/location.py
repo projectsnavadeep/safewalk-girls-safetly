@@ -106,3 +106,32 @@ def latest_location():
 
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+@location_bp.route("/live/<token>", methods=["GET"])
+def live_location(token):
+    """
+    Get the most recent location for an active SOS event via tracking token.
+    Publicly accessible (protected by token).
+    """
+    try:
+        supabase = get_supabase_client()
+        
+        # 1. Find the SOS event with this token
+        res = supabase.table("sos_events").select("user_id").eq("tracking_token", token).execute()
+        
+        if not res.data:
+            return jsonify({"error": "Invalid or expired tracking token"}), 404
+            
+        user_id = res.data[0]["user_id"]
+        
+        # 2. Get the latest location for that user
+        loc_res = supabase.table("location_history").select("*").eq(
+            "user_id", user_id
+        ).order("recorded_at", desc=True).limit(1).execute()
+        
+        if loc_res.data:
+            return jsonify({"location": loc_res.data[0]}), 200
+            
+        return jsonify({"location": None, "message": "No live location data available"}), 200
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500

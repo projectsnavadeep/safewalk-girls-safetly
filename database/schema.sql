@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS sos_events (
     address TEXT,
     status TEXT DEFAULT 'triggered',
     contacts_notified INTEGER DEFAULT 0,
+    tracking_token TEXT UNIQUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     resolved_at TIMESTAMPTZ
 );

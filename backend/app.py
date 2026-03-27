@@ -70,6 +70,11 @@ def create_app():
         """Map page with safety visualization."""
         return render_template("map.html", maps_key=Config.GOOGLE_MAPS_API_KEY)
 
+    @app.route("/live-track/<token>")
+    def live_track_page(token):
+        """Public live tracking page for SOS events."""
+        return render_template("live_track.html", token=token, maps_key=Config.GOOGLE_MAPS_API_KEY)
+
     # ── API Config endpoint (for frontend) ───────────
     @app.route("/api/config", methods=["GET"])
     def get_config():

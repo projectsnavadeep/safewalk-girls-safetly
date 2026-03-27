@@ -3,6 +3,7 @@ SafeWalk – SOS Emergency Alert Routes
 Handles SOS triggering, notification dispatch, and event history.
 """
 
+import uuid
 from flask import Blueprint, request, jsonify
 from backend.services.supabase_client import get_supabase_client
 from backend.services.sms_service import send_sms, build_sos_message
@@ -62,15 +63,27 @@ def trigger_sos():
         if profile.data and len(profile.data) > 0:
             user_name = profile.data[0].get("full_name", user_email)
 
-        # Log SOS event in database
-        sos_event = supabase.table("sos_events").insert({
-            "user_id": user_id,
-            "latitude": latitude,
-            "longitude": longitude,
-            "status": "triggered",
-        }).execute()
+        # Generate unique tracking token
+        tracking_token = str(uuid.uuid4())
 
-        event_id = sos_event.data[0]["event_id"] if sos_event.data else None
+        # Log SOS event in database
+        try:
+            sos_event = supabase.table("sos_events").insert({
+                "user_id": user_id,
+                "latitude": latitude,
+                "longitude": longitude,
+                "status": "triggered",
+                "tracking_token": tracking_token,
+            }).execute()
+
+            if not sos_event.data:
+                print(f"[SOS] Error: Insert returned no data. Possible schema cache or RLS issue.")
+                return jsonify({"error": "Failed to create SOS record in database. Please check schema."}), 500
+                
+            event_id = sos_event.data[0]["event_id"]
+        except Exception as e:
+            print(f"[SOS] Database Insert Error: {str(e)}")
+            return jsonify({"error": f"Database error: {str(e)}"}), 500
 
         # Fetch emergency contacts
         contacts = supabase.table("emergency_contacts").select("*").eq(
@@ -83,7 +96,7 @@ def trigger_sos():
 
         if contacts.data:
             # Build alert messages
-            sms_body = build_sos_message(user_name, latitude, longitude)
+            sms_body = build_sos_message(user_name, latitude, longitude, tracking_token)
             email_subject, email_html = build_sos_email(user_name, latitude, longitude)
 
             for contact in contacts.data:
